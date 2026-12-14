@@ -26,6 +26,7 @@ static int same_word(const char *a, const char *b)
     return a[i] == '\0' && b[i] == '\0';
 }
 
+// Check whether this query word has already been processed
 static int term_was_seen(char seen_terms[][DSIR_MAX_TERM], int seen_count, const char *term)
 {
     int i;
