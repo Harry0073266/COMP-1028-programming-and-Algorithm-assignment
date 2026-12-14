@@ -1,4 +1,4 @@
-/* 保存索引示例 */
+//Example:Save index
 long bytes = 0;
 PersistStatus st = herald9to7_save("dsir_index.idx", docs, doc_count, index_head, &bytes); //#
 if (st == DSIR_PERSIST_OK) {
@@ -7,7 +7,7 @@ if (st == DSIR_PERSIST_OK) {
     printf("Save failed: %s\n", herald9to7_strerror(st)); //#
 }
 
-/* 重载索引示例（先释放旧数据再加载） */
+//Example:Reload index(free old data before replacing)
 Document *new_docs = NULL;
 IndexEntry *new_index = NULL;
 int new_doc_count = 0;
