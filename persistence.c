@@ -8,6 +8,7 @@
 #define DSIR_INDEX_MAGIC   "DSIR"
 #define DSIR_INDEX_VERSION 1U
 
+//Fixed size file header
 typedef struct {
     char     magic[4];
     uint32_t version;
@@ -17,6 +18,7 @@ typedef struct {
     uint32_t reserved;
 } IndexFileHeader;
 
+//On-disk document metadata record(no pointers)
 typedef struct {
     int32_t id;
     int32_t total_terms;
@@ -26,12 +28,13 @@ typedef struct {
     char    filepath[DSIR_MAX_FILENAME];
 } DiskDocRecord;
 
+//On disk single posting record
 typedef struct {
     int32_t doc_id;
     int32_t freq;
 } DiskPostingRecord;
 
-
+//Memory Clwanup Helpers
 void herald9to7_freeindex(IndexEntry *head) { //#
     while (head != NULL) {
         IndexEntry *next_entry = head->next;
@@ -69,8 +72,8 @@ const char *herald9to7_strerror(PersistStatus status) { //#
     }
 }
 
-
-PersistStatus herald9to7_save(const char *filepath, //#
+//Save Index to Binary File
+PersistStatus herald9to7_save(const char *filepath, 
                                  const Document *docs,
                                  int doc_count,
                                  const IndexEntry *index_head,
@@ -87,6 +90,7 @@ PersistStatus herald9to7_save(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
+//Write placeholder header;exact counts will be backfilled via rewind
     IndexFileHeader header;
     memset(&header, 0, sizeof(header));
     memcpy(header.magic, DSIR_INDEX_MAGIC, 4);
@@ -98,6 +102,7 @@ PersistStatus herald9to7_save(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
+//write inverted index section while counting terms and postings
     for (int i = 0; i < doc_count; ++i) {
         DiskDocRecord rec;
         memset(&rec, 0, sizeof(rec));
@@ -150,6 +155,7 @@ PersistStatus herald9to7_save(const char *filepath, //#
         total_postings += p_count;
     }
 
+//record total file size via ftell(),then rewind() to update header counts
     long file_size = ftell(fp);
     header.term_count     = term_count;
     header.total_postings = total_postings;
@@ -170,6 +176,7 @@ PersistStatus herald9to7_save(const char *filepath, //#
     return DSIR_PERSIST_OK;
 }
 
+//reload Index from Binary File
 
 PersistStatus herald9to7_load(const char *filepath, //#
                                  Document **out_docs,
@@ -189,6 +196,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
+//Verify via fseek()/ftell() that the file contains at least a complete header
     if (fseek(fp, 0, SEEK_END) != 0) {
         fclose(fp);
         return DSIR_PERSIST_ERR_IO;
@@ -200,6 +208,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
     }
     rewind(fp);
 
+//read and validate file header
     IndexFileHeader header;
     if (fread(&header, sizeof(header), 1, fp) != 1) {
         fclose(fp);
@@ -217,6 +226,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
         return DSIR_PERSIST_ERR_CORRUPT;
     }
 
+//read document metadata section
     Document *docs = NULL;
     if (header.doc_count > 0) {
         docs = (Document *)calloc((size_t)header.doc_count, sizeof(Document));
@@ -242,6 +252,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
         }
     }
 
+//Read inverted index section
     IndexEntry *head = NULL;
     IndexEntry *tail = NULL;
     int32_t loaded_postings = 0;
@@ -282,7 +293,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
             return DSIR_PERSIST_ERR_CORRUPT;
         }
 
-        /* 挂入主链表（方便后续出错时由 persist_free_index 统一回收） */
+        //link into main list so herald9to7_freeindex() can clean it up on error
         if (tail == NULL) {
             head = tail = entry;
         } else {
@@ -323,6 +334,7 @@ PersistStatus herald9to7_load(const char *filepath, //#
 
     fclose(fp);
 
+//verify total loaded posting match the header count
     if (loaded_postings != header.total_postings) {
         herald9to7_freeindex(head); //#
         herald9to7_freedocs(docs, header.doc_count); //#
