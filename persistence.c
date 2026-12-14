@@ -8,7 +8,6 @@
 #define DSIR_INDEX_MAGIC   "DSIR"
 #define DSIR_INDEX_VERSION 1U
 
-/* 固定大小文件头 */
 typedef struct {
     char     magic[4];
     uint32_t version;
@@ -18,7 +17,6 @@ typedef struct {
     uint32_t reserved;
 } IndexFileHeader;
 
-/* 磁盘上的文档元信息记录（不含指针） */
 typedef struct {
     int32_t id;
     int32_t total_terms;
@@ -28,13 +26,11 @@ typedef struct {
     char    filepath[DSIR_MAX_FILENAME];
 } DiskDocRecord;
 
-/* 磁盘上的单条投递记录 */
 typedef struct {
     int32_t doc_id;
     int32_t freq;
 } DiskPostingRecord;
 
-/* ----------------------- 内存释放辅助函数 ----------------------- */
 
 void herald9to7_freeindex(IndexEntry *head) { //#
     while (head != NULL) {
@@ -73,7 +69,6 @@ const char *herald9to7_strerror(PersistStatus status) { //#
     }
 }
 
-/* ----------------------- 保存索引到二进制文件 ----------------------- */
 
 PersistStatus herald9to7_save(const char *filepath, //#
                                  const Document *docs,
@@ -92,7 +87,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
-    /* 1. 先写入占位文件头，待全部数据写完后用 rewind() 回填精确计数 */
     IndexFileHeader header;
     memset(&header, 0, sizeof(header));
     memcpy(header.magic, DSIR_INDEX_MAGIC, 4);
@@ -104,7 +98,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
-    /* 2. 写入文档元数据区 */
     for (int i = 0; i < doc_count; ++i) {
         DiskDocRecord rec;
         memset(&rec, 0, sizeof(rec));
@@ -121,7 +114,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
         }
     }
 
-    /* 3. 写入倒排索引区，同时统计实际写入的词条数与投递数 */
     int32_t term_count = 0;
     int32_t total_postings = 0;
 
@@ -132,7 +124,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
         }
         uint16_t term_len = (uint16_t)len;
 
-        /* 先统计该词条的 posting 数量 */
         int32_t p_count = 0;
         for (const Posting *p = entry->postings; p != NULL; p = p->next) {
             p_count++;
@@ -159,7 +150,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
         total_postings += p_count;
     }
 
-    /* 4. 记录文件总大小（使用 ftell），再用 rewind 回到文件头更新统计值 */
     long file_size = ftell(fp);
     header.term_count     = term_count;
     header.total_postings = total_postings;
@@ -180,7 +170,6 @@ PersistStatus herald9to7_save(const char *filepath, //#
     return DSIR_PERSIST_OK;
 }
 
-/* ----------------------- 从二进制文件重载索引 ----------------------- */
 
 PersistStatus herald9to7_load(const char *filepath, //#
                                  Document **out_docs,
@@ -200,7 +189,6 @@ PersistStatus herald9to7_load(const char *filepath, //#
         return DSIR_PERSIST_ERR_IO;
     }
 
-    /* 使用 fseek / ftell 检查文件是否至少包含完整文件头 */
     if (fseek(fp, 0, SEEK_END) != 0) {
         fclose(fp);
         return DSIR_PERSIST_ERR_IO;
@@ -212,7 +200,6 @@ PersistStatus herald9to7_load(const char *filepath, //#
     }
     rewind(fp);
 
-    /* 1. 读取并校验文件头 */
     IndexFileHeader header;
     if (fread(&header, sizeof(header), 1, fp) != 1) {
         fclose(fp);
@@ -230,7 +217,6 @@ PersistStatus herald9to7_load(const char *filepath, //#
         return DSIR_PERSIST_ERR_CORRUPT;
     }
 
-    /* 2. 读取文档元数据区 */
     Document *docs = NULL;
     if (header.doc_count > 0) {
         docs = (Document *)calloc((size_t)header.doc_count, sizeof(Document));
@@ -256,7 +242,6 @@ PersistStatus herald9to7_load(const char *filepath, //#
         }
     }
 
-    /* 3. 读取倒排索引区（使用尾插法保持原有链表顺序） */
     IndexEntry *head = NULL;
     IndexEntry *tail = NULL;
     int32_t loaded_postings = 0;
@@ -338,7 +323,6 @@ PersistStatus herald9to7_load(const char *filepath, //#
 
     fclose(fp);
 
-    /* 4. 校验投递记录总数是否与文件头一致 */
     if (loaded_postings != header.total_postings) {
         herald9to7_freeindex(head); //#
         herald9to7_freedocs(docs, header.doc_count); //#
