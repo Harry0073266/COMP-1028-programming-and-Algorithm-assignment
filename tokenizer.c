@@ -1,17 +1,17 @@
-/* tokenizer.c -- Part 2: split text into words and lowercase them.
- *
- * One pass over the text. Letters build a word, anything else ends it.
- * Words are lowercased, punctuation only separates, empty pieces are dropped,
- * words with fewer than 2 letters are dropped (see the macro), and very long
- * words are cut at 63 bytes.
- *
- * Both counters are filled here, in the same pass:
- *   doc->total_terms   all words, duplicates included
- *   doc->unique_terms  different words only
- *
- * strtok is not used: it writes '\0' over the separators and destroys the
- * original text, so "View Document" would show a broken document.
- */
+// tokenizer.c -- Part 2: split text into words and lowercase them.
+ 
+ //One pass over the text. Letters build a word, anything else ends it.
+ //Words are lowercased, punctuation only separates, empty pieces are dropped,
+ //words with fewer than 2 letters are dropped (see the macro), and very long
+ // words are cut at 63 bytes.
+ 
+ //Both counters are filled here, in the same pass:
+ //  doc->total_terms   all words, duplicates included
+ //   doc->unique_terms  different words only
+
+ //strtok is not used: it writes '\0' over the separators and destroys the
+ // original text, so "View Document" would show a broken document.
+ 
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -19,28 +19,28 @@
 
 #include "dsir_common.h"
 
-/* Words shorter than this are dropped. Default 2 means single letters like a or I
- * are not kept. Change it to 1 to keep them. */
+// Words shorter than this are dropped. Default 2 means single letters like a or I
+// are not kept. Change it to 1 to keep them. 
 #ifndef DSIR_MIN_TERM_LEN
 #define DSIR_MIN_TERM_LEN 2
 #endif
 
-/* Small hash set, used only to count different words.
- *
- * slots point into one arena. The arena is text length + 1 bytes, because all
- * different words together can never need more than their letters plus one end
- * mark each, and they all come from the text.
- */
+// Small hash set, used only to count different words.
+//
+// slots point into one arena. The arena is text length + 1 bytes, because all
+// different words together can never need more than their letters plus one end
+// mark each, and they all come from the text.
+ 
 typedef struct TermSet {
     char  **slots;
-    size_t  cap;        /* number of slots, a power of two */
-    size_t  used;       /* different words stored */
+    size_t  cap;        // number of slots, a power of two 
+    size_t  used;       //different words stored 
     char   *arena;
     size_t  arena_size;
     size_t  arena_used;
 } TermSet;
 
-/* FNV-1a: mix the characters into a number. */
+//FNV-1a: mix the characters into a number. 
 static size_t hash_term(const char *s)
 {
     size_t h = 2166136261u;
@@ -51,7 +51,7 @@ static size_t hash_term(const char *s)
     return h;
 }
 
-/* 64 slots to start, arena as big as the text. */
+// 64 slots to start, arena as big as the text. 
 static int set_init(TermSet *set, size_t content_len)
 {
     set->cap = 64;
@@ -66,7 +66,7 @@ static int set_init(TermSet *set, size_t content_len)
         free(set->arena);
         set->slots = NULL;
         set->arena = NULL;
-        return 0;               /* no memory, caller stops counting */
+        return 0;               //no memory, caller stops counting 
     }
     return 1;
 }
@@ -79,7 +79,7 @@ static void set_free(TermSet *set)
     set->arena = NULL;
 }
 
-/* More than 3/4 full: double the slots and put the words back in. */
+//More than 3/4 full: double the slots and put the words back in.
 static int set_grow(TermSet *set)
 {
     size_t new_cap = set->cap * 2u;
@@ -93,7 +93,7 @@ static int set_grow(TermSet *set)
         }
         size_t h = hash_term(set->slots[i]) & (new_cap - 1u);
         while (ns[h] != NULL) {
-            h = (h + 1u) & (new_cap - 1u);   /* taken, try the next slot */
+            h = (h + 1u) & (new_cap - 1u);   // taken, try the next slot 
         }
         ns[h] = set->slots[i];
     }
@@ -144,7 +144,7 @@ int herald2to3(Document *doc, //#
     doc->total_terms = 0;
     doc->unique_terms = 0;
     if (doc->content == NULL) {
-        return 0;               /* empty document */
+        return 0;               // empty document 
     }
 
     TermSet set;
@@ -159,12 +159,11 @@ int herald2to3(Document *doc, //#
         int c = (int)*p;
 
         if (c != 0 && isalpha(c)) {
-            /* Unsigned on purpose: a plain char above 0x80 turns negative and
-             * isalpha/tolower would read out of bounds. */
+            // Unsigned on purpose: a plain char above 0x80 turns negative and isalpha/tolower would read out of bounds. 
             if (len < (size_t)(DSIR_MAX_TERM - 1)) {
                 buf[len++] = (char)tolower(c);
             }
-            /* Buffer full: keep walking, the word is cut short at the end. */
+            //Buffer full: keep walking, the word is cut short at the end. 
         } else {
             if (len >= (size_t)DSIR_MIN_TERM_LEN) {
                 buf[len] = '\0';
@@ -173,7 +172,7 @@ int herald2to3(Document *doc, //#
                 if (counting) {
                     int fresh = set_insert(&set, buf);
                     if (fresh > 0) {
-                        doc->unique_terms++;     /* first time this word shows up */
+                        doc->unique_terms++;     // first time this word shows up 
                     } else if (fresh < 0) {
                         counting = 0;
                     }
@@ -193,8 +192,9 @@ int herald2to3(Document *doc, //#
     }
 
     if (initialized) {
-        set_free(&set);         /* free it even if counting stopped early */
+        set_free(&set);         //free it even if counting stopped early
     }
 
     return doc->total_terms;
 }
+
