@@ -1,14 +1,14 @@
-/* loader.c -- 功能1：文档加载
- * 读取清单文件，逐行得到文档路径，把每篇文档正文读进堆内存并以 '\0' 结尾，
- * 填好 Document 元数据（id / filename / filepath / content / content_len）。
- * total_terms 与 unique_terms 由建索引(功能3)阶段回填。
- */
+// loader.c -- Part 1: document loading
+//Reads a list file, one path per line. For each path the whole document is read into heap memory and ends with '\0'.
+//It fills the Document metadata (id / filename / filepath / content / content_len).
+//total_terms and unique_terms are filled in later, when the index is built (part 3).
+ 
 #include "dsir_common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* 释放文档数组及其内部 content */
+//Free the document array and the content inside it.
 void herald1to7_freedocs(Document *docs, int count)
 {
     if (docs == NULL) {
@@ -21,7 +21,7 @@ void herald1to7_freedocs(Document *docs, int count)
     free(docs);
 }
 
-/* 从清单文件加载文档集合。成功返回文档数组，失败返回 NULL。 */
+//Load the collection from the list file. Returns the document array, or NULL on failure.
 Document *herald1to7(const char *list, int *count)
 {
     FILE *input = fopen(list, "r");
@@ -37,7 +37,7 @@ Document *herald1to7(const char *list, int *count)
     while (fgets(path, sizeof path, input)) {
         size_t len = strcspn(path, "\r\n");
         if (len >= DSIR_MAX_FILENAME) {
-            /* 路径过长：丢弃本行剩余字符 */
+            //Path too long: throw away the rest of this line. 
             if (!strchr(path, '\n')) {
                 int ch;
                 while ((ch = fgetc(input)) != '\n' && ch != EOF) {}
@@ -50,7 +50,7 @@ Document *herald1to7(const char *list, int *count)
             continue;
         }
 
-        /* 读入整篇正文 */
+        //Read the whole document.
         FILE *article = fopen(path, "rb");
         if (article == NULL) {
             printf("Cannot open document: %s\n", path);
@@ -77,9 +77,9 @@ Document *herald1to7(const char *list, int *count)
         }
         size_t n = fread(content, 1, (size_t)size, article);
         fclose(article);
-        content[n] = '\0';   /* 保证正文以 NUL 结尾，供分词器安全扫描 */
+        content[n] = '\0';   //end the text with NUL, so the tokenizer can scan it safely.
 
-        /* 扩容文档数组 */
+        //Make the document array one element bigger.
         Document *next = (Document *)realloc(docs, ((size_t)used + 1u) * sizeof(Document));
         if (next == NULL) {
             free(content);
@@ -95,7 +95,7 @@ Document *herald1to7(const char *list, int *count)
         docs[used].content_len  = (long)n;
         strcpy(docs[used].filepath, path);
 
-        /* 取最后一个路径分隔符之后作为文件名 */
+        //The file name is what comes after the last path separator.
         int start = 0;
         for (int i = 0; path[i] != '\0'; ++i) {
             if (path[i] == '/' || path[i] == '\\') {
