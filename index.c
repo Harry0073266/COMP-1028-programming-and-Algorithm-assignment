@@ -9,6 +9,7 @@
 #include "dsir_common.h"
 #include <stdlib.h>
 
+// Compare two words. Return 1 if they are the same, otherwise return 0
 static int same_word(const char *a,const char *b)
 {
     int i=0;
@@ -21,6 +22,7 @@ static int same_word(const char *a,const char *b)
     return a[i]=='\0'&&b[i]=='\0';
 }
 
+// Search the index list for a word
 static IndexEntry *find_entry(IndexEntry *head,const char *term)
 {
     if(term==NULL){
@@ -35,6 +37,7 @@ static IndexEntry *find_entry(IndexEntry *head,const char *term)
     return NULL;
 }
 
+// Create a new index entry and copy the word into it
 static IndexEntry *make_entry(const char*term)
 {
     IndexEntry *entry;
@@ -57,6 +60,7 @@ static IndexEntry *make_entry(const char*term)
     return entry;
 }
 
+// Search a word's posting list for a document ID
 static Posting *find_posting(Posting *head,int doc_id)
 {
     while(head!=NULL){
@@ -68,6 +72,7 @@ static Posting *find_posting(Posting *head,int doc_id)
     return NULL;
 }
 
+// Create a posting for a document. The first frequency is 1
 static Posting *make_posting(int doc_id)
 {
     Posting *posting;
@@ -81,6 +86,7 @@ static Posting *make_posting(int doc_id)
     return posting;
 }
 
+// Add a word and document ID to the index. Update the frequency if this word is already in the document
 static int add_term(IndexEntry **head,const char *term,int doc_id,int *is_new_posting)
 {
     IndexEntry *entry;
@@ -95,7 +101,7 @@ static int add_term(IndexEntry **head,const char *term,int doc_id,int *is_new_po
         *head=entry;
     }
     posting=find_posting(entry->postings,doc_id);
-    if(posting!=NULL){
+    if(posting!=NULL){                   // This word already has a posting for this document
         posting->freq++;
         *is_new_posting=0;
         return 1;
